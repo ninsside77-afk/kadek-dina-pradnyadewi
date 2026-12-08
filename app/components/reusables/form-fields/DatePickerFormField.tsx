@@ -42,9 +42,22 @@ type DatePickerFormFieldProps = {
 };
 
 const DatePickerFormField = ({ name, label }: DatePickerFormFieldProps) => {
-    const { control } = useFormContext();
+    const { control, trigger } = useFormContext();
 
     const [isPopoverOpen, setIsPopoverOpen] = useState(false);
+
+    /*
+     * The only cross-field date rule is "due date must not be before the
+     * invoice date", so picking either of those two fields re-runs validation
+     * for both. A date picker used for any other field validates itself only.
+     */
+    const revalidateDateRule = () => {
+        if (name === "details.invoiceDate" || name === "details.dueDate") {
+            void trigger(["details.invoiceDate", "details.dueDate"]);
+        } else {
+            void trigger(name);
+        }
+    };
 
     return (
         <>
@@ -100,6 +113,7 @@ const DatePickerFormField = ({ name, label }: DatePickerFormFieldProps) => {
                                             onSelect={(e) => {
                                                 field.onChange(e);
                                                 setIsPopoverOpen(false);
+                                                revalidateDateRule();
                                             }}
                                             disabled={(date) =>
                                                 date < new Date("1900-01-01")

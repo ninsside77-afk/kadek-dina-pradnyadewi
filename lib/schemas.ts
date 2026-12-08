@@ -225,6 +225,15 @@ const ThemeSchema = z.object({
     density: z.enum(["compact", "comfortable", "spacious"]).optional(),
 });
 
+/**
+ * Parses a date-ish value (Date, ISO string, or the formatted string this
+ * schema itself produces) into epoch milliseconds, or null when unparseable.
+ */
+const toTimestamp = (value: string | Date | number): number | null => {
+    const time = new Date(value).getTime();
+    return Number.isNaN(time) ? null : time;
+};
+
 const InvoiceDetailsSchema = z.object({
     theme: ThemeSchema.optional(),
     invoiceLogo: imageDataUrl.optional(),
@@ -250,14 +259,15 @@ const InvoiceDetailsSchema = z.object({
     pdfTemplate: z.number(),
 }).refine(
     (data) => {
-        const issued = new Date(data.invoiceDate);
-        const due = new Date(data.dueDate);
-        if (isNaN(issued.getTime()) || isNaN(due.getTime())) return true;
+        const issued = toTimestamp(data.invoiceDate);
+        const due = toTimestamp(data.dueDate);
+        // An unparseable date is reported by the field validator above.
+        if (issued === null || due === null) return true;
         // Due date must not be before the invoice date.
         return due >= issued;
     },
     {
-        message: "Tanggal jatuh tempo tidak boleh sebelum tanggal faktur",
+        message: "Jatuh tempo tidak boleh sebelum tanggal faktur.",
         path: ["dueDate"],
     }
 );
